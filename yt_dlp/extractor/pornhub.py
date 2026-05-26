@@ -83,7 +83,7 @@ class PornHubBaseIE(InfoExtractor):
 
         login_url = 'https://www.{}/{}login'.format(host, 'premium/' if 'premium' in host else '')
         login_page = self._download_webpage(
-            login_url, None, f'Downloading {site} login page')
+            login_url, None, f'Downloading {site} login page', impersonate=True)
 
         def is_logged(webpage):
             return any(re.search(p, webpage) for p in (
@@ -109,7 +109,7 @@ class PornHubBaseIE(InfoExtractor):
                 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
                 'Referer': login_url,
                 'X-Requested-With': 'XMLHttpRequest',
-            })
+            }, impersonate=True)
 
         if response.get('success') == '1':
             self._logged_in = True
@@ -281,7 +281,10 @@ class PornHubIE(PornHubBaseIE):
             self._set_cookie(host, 'platform', platform)
             return self._download_webpage(
                 f'https://www.{host}/view_video.php?viewkey={video_id}',
-                video_id, f'Downloading {platform} webpage')
+                video_id,
+                f'Downloading {platform} webpage',
+                impersonate=True,
+            )
 
         webpage = dl_webpage('pc')
 
@@ -299,6 +302,9 @@ class PornHubIE(PornHubBaseIE):
                 r'class=["\']geoBlocked["\']',
                 r'>\s*This content is unavailable in your country')):
             self.raise_geo_restricted()
+
+        if self._search_regex(r'originPart\s*=\s*["\']([^"\']+)["\']', webpage, 'redirect to homepage', default='') == 'homepage':
+            raise ExtractorError('Redirected to homepage; the video may be deleted or require logging in.', expected=True)
 
         # video_title from flashvars contains whitespace instead of non-ASCII (see
         # http://www.pornhub.com/view_video.php?viewkey=1331683002), not relying
@@ -450,7 +456,7 @@ class PornHubIE(PornHubBaseIE):
                 if upload_date:
                     upload_date = upload_date.replace('/', '')
             if '/video/get_media' in video_url:
-                medias = self._download_json(video_url, video_id, fatal=False)
+                medias = self._download_json(video_url, video_id, fatal=False, impersonate=True)
                 if isinstance(medias, list):
                     for media in medias:
                         if not isinstance(media, dict):
@@ -598,7 +604,7 @@ class PornHubPagedPlaylistBaseIE(PornHubPlaylistBaseIE):
         def download_page(base_url, num, fallback=False):
             note = 'Downloading page {}{}'.format(num, ' (switch to fallback)' if fallback else '')
             return self._download_webpage(
-                base_url, item_id, note, query={'page': num})
+                base_url, item_id, note, query={'page': num}, impersonate=True)
 
         def is_404(e):
             return isinstance(e.cause, HTTPError) and e.cause.status == 404
@@ -799,7 +805,7 @@ class PornHubPlaylistIE(PornHubPlaylistBaseIE):
                 'id': playlist_id,
                 'page': page_num,
                 'token': token,
-            })
+            }, impersonate=True)
 
         for page_num in range(1, page_count + 1):
             if page_num > 1:
